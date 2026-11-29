@@ -25,12 +25,7 @@ if TYPE_CHECKING:
 @pytest.mark.enable_socket
 @pytest.mark.asyncio
 async def test_live_modbus_connection(hass: HomeAssistant, mock_registers):
-    """
-    Test actual connection to modbus server.
-
-    This test requires a running modbus server and will be skipped by default.
-    To run: pytest tests/test_live_modbus.py -v --socket-enabled
-    """
+    """Test reading registers from the simulator over a real connection."""
     _register_name, register_data = mock_registers
 
     # Use non-privileged port for testing
@@ -65,12 +60,7 @@ async def test_live_modbus_connection(hass: HomeAssistant, mock_registers):
 @pytest.mark.enable_socket
 @pytest.mark.asyncio
 async def test_live_coordinator(hass: HomeAssistant, mock_registers):
-    """
-    Test coordinator with actual modbus server.
-
-    This test requires a running modbus server and will be skipped by default.
-    To run: pytest tests/test_live_modbus.py -v --socket-enabled
-    """
+    """Test a coordinator refresh against the simulator over a real connection."""
     register_name, register_data = mock_registers
     controller = Controller[register_name.split("_registers_")[0]]
 
