@@ -58,7 +58,7 @@ async def set_operation_mode(
     """Set operation mode on the Komfovent unit."""
     try:
         operation_mode = OperationMode[mode.upper()]
-    except ValueError:
+    except KeyError:
         _LOGGER.warning("Invalid operation mode: %s", mode)
         return
 

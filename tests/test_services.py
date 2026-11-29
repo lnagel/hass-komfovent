@@ -120,6 +120,16 @@ async def test_unsupported_mode_logs_warning(mock_coordinator, mode):
         mock_logger.warning.assert_called_once()
 
 
+@pytest.mark.parametrize("mode", ["", "invalid"])
+async def test_invalid_mode_logs_warning(mock_coordinator, mode):
+    """Test unknown mode names log a warning and write nothing."""
+    with patch("custom_components.komfovent.services._LOGGER") as mock_logger:
+        await set_operation_mode(mock_coordinator, mode)
+        mock_logger.warning.assert_called_once_with("Invalid operation mode: %s", mode)
+    mock_coordinator.client.write.assert_not_called()
+    mock_coordinator.async_request_refresh.assert_not_called()
+
+
 async def test_set_system_time_legacy_c6_writes_29_30_31(mock_coordinator):
     """Legacy C6 firmware (func_version < 21) writes regs 29/30/31, not 33."""
     mock_coordinator.hass.config.time_zone = "UTC"
