@@ -93,6 +93,7 @@ class LinkProxy:
         self._server: asyncio.Server | None = None
         self._links: list[dict[str, bool]] = []
         self._writers: list[asyncio.StreamWriter] = []
+        self._relays: list[asyncio.Task] = []
 
     async def up(self) -> None:
         """Accept new connections again; connections cut by down() stay dead."""
@@ -111,11 +112,16 @@ class LinkProxy:
         await self.down()
         for writer in self._writers:
             writer.close()
-        await asyncio.sleep(0.1)
+        for relay in self._relays:
+            relay.cancel()
+        await asyncio.gather(*self._relays, return_exceptions=True)
 
     async def _relay(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
+        relay = asyncio.current_task()
+        assert relay is not None
+        self._relays.append(relay)
         link = {"up": True}
         self._links.append(link)
         target_reader, target_writer = await asyncio.open_connection(*self.target)
