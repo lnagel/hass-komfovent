@@ -5,6 +5,7 @@ import logging
 
 from pymodbus import ModbusException
 from pymodbus.client import AsyncModbusTcpClient
+from pymodbus.exceptions import ConnectionException
 
 from .registers import (
     REGISTERS_16BIT_SIGNED,
@@ -58,29 +59,43 @@ class KomfoventModbusClient:
             port=port,
             timeout=5,
             retries=3,
-            reconnect_delay=5,
-            reconnect_delay_max=60,
+            reconnect_delay=0,
         )
         self._lock = asyncio.Lock()
+        self._closed = False
 
     async def connect(self) -> bool:
         """Connect to the Modbus device."""
-        return await self.client.connect()
+        async with self._lock:
+            self._closed = False
+            return self.client.connected or await self.client.connect()
 
     async def close(self) -> None:
-        """Close the Modbus connection."""
-        self.client.close()
+        """Close the Modbus connection and keep it closed until connect()."""
+        async with self._lock:
+            self._closed = True
+            self.client.close()
 
     async def reset_connection(self) -> None:
-        """Replace a connection that is open but failing with a fresh one."""
+        """Drop a failing connection so the next request opens a fresh one."""
+        async with self._lock:
+            self.client.close()
+
+    async def _ensure_connected(self) -> None:
+        """Reconnect a lost connection, unless it was closed on purpose."""
         if self.client.connected:
-            async with self._lock:
-                self.client.close()
-                await self.client.connect()
+            return
+        if self._closed:
+            msg = f"Connection closed[{self.client!s}]"
+            raise ConnectionException(msg)
+        if not await self.client.connect():
+            msg = f"Failed to connect[{self.client!s}]"
+            raise ConnectionException(msg)
 
     async def read(self, register: int, count: int) -> dict[int, int]:
         """Read holding registers and return dict keyed by absolute register numbers."""
         async with self._lock:
+            await self._ensure_connected()
             result = await self.client.read_holding_registers(
                 address=register - 1, count=count
             )
@@ -95,6 +110,7 @@ class KomfoventModbusClient:
     async def write(self, register: int, value: int) -> None:
         """Write to holding register."""
         async with self._lock:
+            await self._ensure_connected()
             if register in REGISTERS_16BIT_UNSIGNED:
                 # Write unsigned value as-is
                 result = await self.client.write_register(register - 1, value)
