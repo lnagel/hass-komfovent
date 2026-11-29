@@ -24,13 +24,16 @@ if TYPE_CHECKING:
 
 
 @contextlib.asynccontextmanager
-async def simulator(register_data: dict[str, list[int]]) -> AsyncGenerator[int]:
-    """Run the Modbus simulator on a free local port and yield the port."""
+async def simulator(
+    register_data: dict[str, list[int]],
+) -> AsyncGenerator[tuple[str, int]]:
+    """Run the Modbus simulator on a free local port and yield its address."""
     server = await create_server("127.0.0.1", 0, register_data)
     await server.serve_forever(background=True)
     listener = cast("asyncio.Server", server.transport)
     try:
-        yield listener.sockets[0].getsockname()[1]
+        host, port = listener.sockets[0].getsockname()
+        yield host, port
     finally:
         await server.shutdown()
         await listener.wait_closed()
@@ -41,8 +44,8 @@ async def test_live_modbus_connection(mock_registers):
     """Test reading registers from the simulator over a real connection."""
     _register_name, register_data = mock_registers
 
-    async with simulator(register_data) as port:
-        client = KomfoventModbusClient("127.0.0.1", port)
+    async with simulator(register_data) as (host, port):
+        client = KomfoventModbusClient(host, port)
         try:
             assert await client.connect()
             data = await client.read(registers.REG_POWER, 34)
@@ -57,10 +60,10 @@ async def test_live_coordinator(hass: HomeAssistant, mock_registers):
     register_name, register_data = mock_registers
     controller = Controller[register_name.split("_registers_")[0]]
 
-    async with simulator(register_data) as port:
+    async with simulator(register_data) as (host, port):
         mock_config_entry = MockConfigEntry(
             domain=DOMAIN,
-            data={CONF_HOST: "127.0.0.1", CONF_PORT: port},
+            data={CONF_HOST: host, CONF_PORT: port},
             entry_id="test_entry_id",
         )
         coordinator = KomfoventCoordinator(hass, config_entry=mock_config_entry)
@@ -82,9 +85,10 @@ async def test_live_coordinator(hass: HomeAssistant, mock_registers):
 class LinkProxy:
     """TCP relay to the simulator whose link can go down like a pulled cable."""
 
-    def __init__(self, target_port: int) -> None:
-        """Initialize the relay."""
-        self.target_port = target_port
+    def __init__(self, target: tuple[str, int]) -> None:
+        """Initialize the relay on the same interface as its target."""
+        self.target = target
+        self.host = target[0]
         self.port = 0
         self._server: asyncio.Server | None = None
         self._links: list[dict[str, bool]] = []
@@ -92,7 +96,7 @@ class LinkProxy:
 
     async def up(self) -> None:
         """Accept new connections again; connections cut by down() stay dead."""
-        self._server = await asyncio.start_server(self._relay, "127.0.0.1", self.port)
+        self._server = await asyncio.start_server(self._relay, self.host, self.port)
         self.port = self._server.sockets[0].getsockname()[1]
 
     async def down(self) -> None:
@@ -114,9 +118,7 @@ class LinkProxy:
     ) -> None:
         link = {"up": True}
         self._links.append(link)
-        target_reader, target_writer = await asyncio.open_connection(
-            "127.0.0.1", self.target_port
-        )
+        target_reader, target_writer = await asyncio.open_connection(*self.target)
         self._writers += [writer, target_writer]
 
         async def pipe(src: asyncio.StreamReader, dst: asyncio.StreamWriter) -> None:
@@ -142,11 +144,11 @@ async def test_live_reconnect_after_link_drop():
     fixture = Path(__file__).parent / "fixtures" / "C6M_registers_0.json"
     register_data = json.loads(fixture.read_text())
 
-    async with simulator(register_data) as server_port:
-        proxy = LinkProxy(server_port)
+    async with simulator(register_data) as address:
+        proxy = LinkProxy(address)
         await proxy.up()
 
-        client = KomfoventModbusClient("127.0.0.1", proxy.port)
+        client = KomfoventModbusClient(proxy.host, proxy.port)
         client.client.ctx.comm_params.timeout_connect = 0.5
         client.client.ctx.retries = 0
 
