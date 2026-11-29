@@ -3,7 +3,7 @@
 import asyncio
 import contextlib
 import json
-import random
+import socket
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -19,98 +19,75 @@ from custom_components.komfovent.modbus import KomfoventModbusClient
 from scripts.modbus_server import run_server
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
+
     from homeassistant.core import HomeAssistant
 
 
-@pytest.mark.enable_socket
-@pytest.mark.asyncio
-async def test_live_modbus_connection(hass: HomeAssistant, mock_registers):
-    """Test reading registers from the simulator over a real connection."""
-    _register_name, register_data = mock_registers
+@contextlib.asynccontextmanager
+async def simulator(register_data: dict[str, list[int]]) -> AsyncGenerator[int]:
+    """Run the Modbus simulator on a free local port and yield the port."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
 
-    # Use non-privileged port for testing
-    test_port = random.randint(1024, 50000)
-    server_task = asyncio.create_task(run_server("127.0.0.1", test_port, register_data))
-
-    # Wait for server to start
-    await asyncio.sleep(0.1)
-
-    # Create and connect to the server
-    client = KomfoventModbusClient("127.0.0.1", test_port)
-
+    server_task = asyncio.create_task(run_server("127.0.0.1", port, register_data))
     try:
-        # Test connection - should not raise
-        await client.connect()
-
-        # Read some registers
-        data = await client.read(registers.REG_POWER, 34)
-
-        # Verify we got data back
-        assert data
-        assert len(data) == 29
-
+        for _ in range(50):
+            with contextlib.suppress(OSError):
+                _reader, writer = await asyncio.open_connection("127.0.0.1", port)
+                writer.close()
+                await writer.wait_closed()
+                break
+            await asyncio.sleep(0.05)
+        yield port
     finally:
-        # Clean up
-        await client.close()
         server_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await server_task
 
 
 @pytest.mark.enable_socket
-@pytest.mark.asyncio
+async def test_live_modbus_connection(mock_registers):
+    """Test reading registers from the simulator over a real connection."""
+    _register_name, register_data = mock_registers
+
+    async with simulator(register_data) as port:
+        client = KomfoventModbusClient("127.0.0.1", port)
+        try:
+            assert await client.connect()
+            data = await client.read(registers.REG_POWER, 34)
+            assert len(data) == 29
+        finally:
+            await client.close()
+
+
+@pytest.mark.enable_socket
 async def test_live_coordinator(hass: HomeAssistant, mock_registers):
     """Test a coordinator refresh against the simulator over a real connection."""
     register_name, register_data = mock_registers
     controller = Controller[register_name.split("_registers_")[0]]
 
-    # Use non-privileged port for testing
-    test_port = random.randint(1024, 50000)
-    server_task = asyncio.create_task(run_server("127.0.0.1", test_port, register_data))
-
-    # Wait for server to start
-    await asyncio.sleep(0.1)
-
-    # Create mock config entry
-    mock_config_entry = MockConfigEntry(
-        domain=DOMAIN,
-        data={CONF_HOST: "127.0.0.1", CONF_PORT: test_port},
-        entry_id="test_entry_id",
-    )
-
-    # Create coordinator
-    coordinator = KomfoventCoordinator(hass, config_entry=mock_config_entry)
-
-    try:
-        # Connect - should not raise
-        await coordinator.connect()
-
-        # Update data
-        await coordinator.async_refresh()
-
-        # Verify data
-        assert coordinator.data is not None
-        assert len(coordinator.data) > 0
-
-        # Verify 16-bit register
-        assert coordinator.data[1] == register_data["1"][0]
-
-        # Verify 32-bit register
-        assert (
-            coordinator.data[1000]
-            == (register_data["1000"][0] << 16) + register_data["1000"][1]
+    async with simulator(register_data) as port:
+        mock_config_entry = MockConfigEntry(
+            domain=DOMAIN,
+            data={CONF_HOST: "127.0.0.1", CONF_PORT: port},
+            entry_id="test_entry_id",
         )
-
-        # Verify controller type
-        assert coordinator.controller == controller
-
-    finally:
-        # Ensure client is closed
-        if hasattr(coordinator, "client") and coordinator.client:
+        coordinator = KomfoventCoordinator(hass, config_entry=mock_config_entry)
+        try:
+            await coordinator.connect()
+            await coordinator.async_refresh()
+        finally:
             await coordinator.client.close()
-        server_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await server_task
+
+    assert coordinator.last_update_success
+    assert coordinator.data[1] == register_data["1"][0]
+    assert (
+        coordinator.data[1000]
+        == (register_data["1000"][0] << 16) + register_data["1000"][1]
+    )
+    assert coordinator.controller == controller
 
 
 class LinkProxy:
@@ -175,39 +152,33 @@ async def test_live_reconnect_after_link_drop():
     """
     fixture = Path(__file__).parent / "fixtures" / "C6M_registers_0.json"
     register_data = json.loads(fixture.read_text())
-    server_port = random.randint(1024, 50000)
-    server_task = asyncio.create_task(
-        run_server("127.0.0.1", server_port, register_data)
-    )
-    await asyncio.sleep(0.1)
-    proxy = LinkProxy(server_port)
-    await proxy.up()
 
-    client = KomfoventModbusClient("127.0.0.1", proxy.port)
-    client.client.ctx.comm_params.timeout_connect = 0.5
-    client.client.ctx.retries = 0
-
-    async def poll() -> None:
-        try:
-            await client.read(registers.REG_POWER, 34)
-        except ModbusException:
-            await client.reset_connection()
-            raise
-
-    try:
-        assert await client.connect()
-        await poll()
-
-        await proxy.down()
-        for _ in range(2):
-            with pytest.raises(ModbusException):
-                await poll()
-
+    async with simulator(register_data) as server_port:
+        proxy = LinkProxy(server_port)
         await proxy.up()
-        await poll()
-    finally:
-        await client.close()
-        await proxy.close()
-        server_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await server_task
+
+        client = KomfoventModbusClient("127.0.0.1", proxy.port)
+        client.client.ctx.comm_params.timeout_connect = 0.5
+        client.client.ctx.retries = 0
+
+        async def poll() -> None:
+            try:
+                await client.read(registers.REG_POWER, 34)
+            except ModbusException:
+                await client.reset_connection()
+                raise
+
+        try:
+            assert await client.connect()
+            await poll()
+
+            await proxy.down()
+            for _ in range(2):
+                with pytest.raises(ModbusException):
+                    await poll()
+
+            await proxy.up()
+            await poll()
+        finally:
+            await client.close()
+            await proxy.close()
