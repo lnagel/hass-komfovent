@@ -3,9 +3,8 @@
 import asyncio
 import contextlib
 import json
-import socket
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from homeassistant.const import CONF_HOST, CONF_PORT
@@ -16,7 +15,7 @@ from custom_components.komfovent import registers
 from custom_components.komfovent.const import DOMAIN, Controller
 from custom_components.komfovent.coordinator import KomfoventCoordinator
 from custom_components.komfovent.modbus import KomfoventModbusClient
-from scripts.modbus_server import run_server
+from scripts.modbus_server import create_server
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -27,24 +26,14 @@ if TYPE_CHECKING:
 @contextlib.asynccontextmanager
 async def simulator(register_data: dict[str, list[int]]) -> AsyncGenerator[int]:
     """Run the Modbus simulator on a free local port and yield the port."""
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-
-    server_task = asyncio.create_task(run_server("127.0.0.1", port, register_data))
+    server = await create_server("127.0.0.1", 0, register_data)
+    await server.serve_forever(background=True)
+    listener = cast("asyncio.Server", server.transport)
     try:
-        for _ in range(50):
-            with contextlib.suppress(OSError):
-                _reader, writer = await asyncio.open_connection("127.0.0.1", port)
-                writer.close()
-                await writer.wait_closed()
-                break
-            await asyncio.sleep(0.05)
-        yield port
+        yield listener.sockets[0].getsockname()[1]
     finally:
-        server_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await server_task
+        await server.shutdown()
+        await listener.wait_closed()
 
 
 @pytest.mark.enable_socket

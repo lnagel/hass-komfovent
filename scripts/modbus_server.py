@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from pymodbus import ModbusDeviceIdentification
-from pymodbus.server import StartAsyncTcpServer
+from pymodbus.server import ModbusTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 
 # Configure logging
@@ -17,13 +17,15 @@ logging.basicConfig(level=logging.INFO)
 _LOGGER = logging.getLogger(__name__)
 
 
-async def run_server(host: str, port: int, register_data: dict[str, list[int]]) -> None:
+async def create_server(
+    host: str, port: int, register_data: dict[str, list[int]]
+) -> ModbusTcpServer:
     """
-    Start the Modbus TCP server.
+    Create the Modbus TCP server without starting it.
 
     Args:
         host: Network interface to bind to
-        port: TCP port to listen on
+        port: TCP port to listen on, or 0 for any free port
         register_data: Dictionary of register numbers and values
 
     """
@@ -43,13 +45,18 @@ async def run_server(host: str, port: int, register_data: dict[str, list[int]]) 
     identity.ProductCode = "C6"
     identity.ModelName = "Simulator"
 
-    # Start server
-    _LOGGER.info("Starting Modbus TCP server on %s:%d", host, port)
-    await StartAsyncTcpServer(
+    return ModbusTcpServer(
         context=SimDevice(1, simdata=holding_registers),
         identity=identity,
         address=(host, port),
     )
+
+
+async def run_server(host: str, port: int, register_data: dict[str, list[int]]) -> None:
+    """Run the Modbus TCP server until cancelled."""
+    _LOGGER.info("Starting Modbus TCP server on %s:%d", host, port)
+    server = await create_server(host, port, register_data)
+    await server.serve_forever()
 
 
 def main() -> None:
