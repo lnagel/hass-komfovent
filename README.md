@@ -102,9 +102,9 @@ Available modes:
 - `fireplace`: Special mode for fireplace operation
 - `override`: Override current schedule
 
-The `minutes` parameter (1-300) is only used for `kitchen`, `fireplace`, and `override` modes.
+The `minutes` parameter (1-300) is only accepted for the `kitchen`, `fireplace`, and `override` modes.
 
-An unknown mode, a `minutes` value outside 1-300, or a device that is not a loaded Komfovent unit makes the action fail with an error instead of being ignored.
+An unknown mode, a `minutes` value outside 1-300 or for a mode without a timer, or a device that is not a loaded Komfovent unit makes the action fail with an error instead of being ignored.
 
 ```yaml
 # Example action in a button card

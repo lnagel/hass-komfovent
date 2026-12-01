@@ -111,7 +111,7 @@
         },
         "minutes": {
           "name": "Minutes",
-          "description": "Duration of the kitchen, fireplace and override modes. Defaults to the timer currently configured on the unit."
+          "description": "Duration of the kitchen, fireplace and override modes; not accepted for other modes. Defaults to the timer currently configured on the unit."
         }
       }
     },
@@ -144,6 +144,9 @@
   "exceptions": {
     "invalid_operation_mode": {
       "message": "Operation mode \"{mode}\" cannot be set. Valid modes are: {modes}."
+    },
+    "minutes_not_supported": {
+      "message": "Minutes cannot be set for operation mode \"{mode}\". Only these modes have a timer: {modes}."
     }
   }
 }

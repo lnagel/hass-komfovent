@@ -85,7 +85,8 @@ async def set_operation_mode(
     """
     Set operation mode on the Komfovent unit.
 
-    Raises ServiceValidationError for a mode that cannot be set.
+    Raises ServiceValidationError for a mode that cannot be set, or for
+    minutes given with a mode that has no timer.
     """
     try:
         operation_mode = OperationMode[mode.upper()]
@@ -98,6 +99,15 @@ async def set_operation_mode(
             translation_placeholders={
                 "mode": mode,
                 "modes": ", ".join(m.name.lower() for m in SETTABLE_MODES),
+            },
+        )
+    if minutes is not None and operation_mode not in TIMER_REGISTERS:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="minutes_not_supported",
+            translation_placeholders={
+                "mode": operation_mode.name.lower(),
+                "modes": ", ".join(m.name.lower() for m in TIMER_REGISTERS),
             },
         )
 

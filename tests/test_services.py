@@ -152,6 +152,28 @@ async def test_set_operation_mode_rejects_mode(mock_coordinator, mode):
     mock_coordinator.async_request_refresh.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    "mode", ["off", "air_quality", "away", "normal", "intensive", "BOOST"]
+)
+async def test_set_operation_mode_rejects_minutes(mock_coordinator, mode):
+    """Minutes with a mode that has no timer raise a translated error."""
+    with pytest.raises(ServiceValidationError) as exc_info:
+        await set_operation_mode(mock_coordinator, mode, minutes=30)
+    assert exc_info.value.translation_domain == DOMAIN
+    assert exc_info.value.translation_key == "minutes_not_supported"
+    placeholders = exc_info.value.translation_placeholders or {}
+    assert placeholders == {
+        "mode": mode.lower(),
+        "modes": "kitchen, fireplace, override",
+    }
+    message = json.loads((COMPONENT_DIR / "translations/en.json").read_text())[
+        "exceptions"
+    ]["minutes_not_supported"]["message"]
+    assert set(re.findall(r"{(\w+)}", message)) == set(placeholders)
+    mock_coordinator.client.write.assert_not_called()
+    mock_coordinator.async_request_refresh.assert_not_called()
+
+
 async def test_set_system_time_legacy_c6_writes_29_30_31(mock_coordinator):
     """Legacy C6 firmware (func_version < 21) writes regs 29/30/31, not 33."""
     mock_coordinator.hass.config.time_zone = "UTC"
@@ -325,6 +347,20 @@ async def test_invalid_device_id(real_hass, device_id, service_name, data):
     with pytest.raises(Invalid) as exc_info:
         await _call(real_hass, service_name, data)
     assert exc_info.value.path == ["device_id"]
+
+
+async def test_service_rejects_minutes_without_timer(
+    real_hass, device_id, mock_coordinator
+):
+    """A service call with minutes for a mode without a timer fails cleanly."""
+    with pytest.raises(ServiceValidationError) as exc_info:
+        await _call(
+            real_hass,
+            "set_operation_mode",
+            {"device_id": device_id, "mode": "normal", "minutes": 30},
+        )
+    assert exc_info.value.translation_key == "minutes_not_supported"
+    mock_coordinator.client.write.assert_not_called()
 
 
 async def test_unknown_device(real_hass, device_id, mock_coordinator):
