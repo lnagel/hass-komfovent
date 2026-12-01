@@ -49,7 +49,6 @@ SET_OPERATION_MODE_SCHEMA = DEVICE_SCHEMA.extend(
     {
         probatio.Required(ATTR_MODE): probatio.All(
             cv.string,
-            probatio.Lower,
             probatio.In([mode.name.lower() for mode in SETTABLE_MODES]),
         ),
         probatio.Optional(ATTR_MINUTES): probatio.All(

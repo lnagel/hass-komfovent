@@ -153,7 +153,7 @@ async def test_set_operation_mode_rejects_mode(mock_coordinator, mode):
 
 
 @pytest.mark.parametrize(
-    "mode", ["off", "air_quality", "away", "normal", "intensive", "BOOST"]
+    "mode", ["off", "air_quality", "away", "normal", "intensive", "boost"]
 )
 async def test_set_operation_mode_rejects_minutes(mock_coordinator, mode):
     """Minutes with a mode that has no timer raise a translated error."""
@@ -163,7 +163,7 @@ async def test_set_operation_mode_rejects_minutes(mock_coordinator, mode):
     assert exc_info.value.translation_key == "minutes_not_supported"
     placeholders = exc_info.value.translation_placeholders or {}
     assert placeholders == {
-        "mode": mode.lower(),
+        "mode": mode,
         "modes": "kitchen, fireplace, override",
     }
     message = json.loads((COMPONENT_DIR / "translations/en.json").read_text())[
@@ -273,11 +273,6 @@ async def test_registers_all_services(real_hass):
         ),
         (
             "set_operation_mode",
-            {"mode": "BOOST"},
-            call(registers.REG_OPERATION_MODE, OperationMode.BOOST.value),
-        ),
-        (
-            "set_operation_mode",
             {"mode": "kitchen", "minutes": "45"},
             call(registers.REG_KITCHEN_TIMER, 45),
         ),
@@ -313,6 +308,7 @@ async def test_set_system_time_service(real_hass, device_id, mock_coordinator):
     [
         pytest.param({"mode": ""}, id="empty_mode_issue_285"),
         pytest.param({"mode": "turbo"}, id="unknown_mode"),
+        pytest.param({"mode": "BOOST"}, id="uppercase_mode"),
         pytest.param({"mode": 2}, id="numeric_mode"),
         pytest.param({"mode": "standby"}, id="read_only_mode_standby"),
         pytest.param({"mode": "holiday"}, id="read_only_mode_holiday"),
