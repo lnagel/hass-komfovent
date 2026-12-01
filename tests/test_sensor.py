@@ -62,11 +62,11 @@ VALIDATION_SENSORS = [
     (DxHeatingSensor, 500, 50.0, -1000, 1000, 1010, -1010),
     (DxCoolingSensor, -500, 50.0, -1000, 1000, 1010, -1010),
     (TemperatureSensor, 215, 21.5, -500, 1200, 1210, -510),
-    (RelativeHumiditySensor, 65, 65, 0, 125, 126, None),
+    (RelativeHumiditySensor, 65, 65, 0, 125, 126, -1),
     (AbsoluteHumiditySensor, 850, 8.5, 1, 10000, 10001, 0),
-    (CO2Sensor, 800, 800, 0, 2500, 2501, None),
-    (VOCSensor, 50, 50, 0, 125, 126, None),
-    (SPISensor, 2500, 2.5, 0, 5000, 5001, None),
+    (CO2Sensor, 800, 800, 0, 2500, 2501, -1),
+    (VOCSensor, 50, 50, 0, 125, 126, -1),
+    (SPISensor, 2500, 2.5, 0, 5000, 5001, -1),
 ]
 
 SCALING_SENSORS = [
@@ -285,8 +285,6 @@ class TestValidationSensors:
         low_out,
     ):
         """Test below minimum returns None."""
-        if low_out is None:
-            pytest.skip("No low out-of-range value for this sensor")
         mock_coordinator.data = {100: low_out}
         assert sensor_class(mock_coordinator, 100, DESC).native_value is None
 
