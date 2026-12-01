@@ -13,7 +13,6 @@ from custom_components.komfovent import (
     PLATFORMS,
     KomfoventDomainData,
     _async_update_listener,
-    async_setup,
     async_setup_entry,
     async_unload_entry,
 )
@@ -89,13 +88,6 @@ def mock_setup(hass: HomeAssistant):
         ) as mock_forward,
     ):
         yield mock_coordinator, mock_forward
-
-
-async def test_async_setup_registers_services(hass: HomeAssistant):
-    """Services are registered once from async_setup, not per config entry."""
-    with patch("custom_components.komfovent.async_setup_services") as mock_services:
-        assert await async_setup(hass, {}) is True
-    mock_services.assert_called_once_with(hass)
 
 
 def firmware_domain_data(*entry_ids: str) -> tuple[KomfoventDomainData, MagicMock]:

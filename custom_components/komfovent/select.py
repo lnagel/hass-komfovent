@@ -261,7 +261,6 @@ class KomfoventSelect(KomfoventCoordinatorEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Change the selected option."""
-        # Home Assistant only passes an option from self.options
         mode = self.enum_class[option.upper()]
 
         await self.coordinator.client.write(self.register_id, mode.value)

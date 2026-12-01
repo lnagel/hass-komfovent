@@ -3,7 +3,7 @@
 import zoneinfo
 from datetime import datetime
 
-import probatio as vol
+import probatio
 from homeassistant.const import ATTR_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ServiceValidationError
@@ -12,7 +12,11 @@ from homeassistant.helpers import service
 
 from . import registers
 from .const import ALARM_RESET_COMMAND, DOMAIN, Controller, OperationMode
-from .coordinator import FUNC_VER_EPOCH_TIME_RW, KomfoventCoordinator
+from .coordinator import (
+    FUNC_VER_EPOCH_TIME_RW,
+    KomfoventConfigEntry,
+    KomfoventCoordinator,
+)
 
 DEFAULT_MODE_TIMER = 60
 
@@ -39,17 +43,17 @@ SETTABLE_MODES = (
 MODE_TIMER_MIN = 1
 MODE_TIMER_MAX = 300
 
-DEVICE_SCHEMA = vol.Schema({vol.Required(ATTR_DEVICE_ID): cv.string})
+DEVICE_SCHEMA = probatio.Schema({probatio.Required(ATTR_DEVICE_ID): cv.string})
 
 SET_OPERATION_MODE_SCHEMA = DEVICE_SCHEMA.extend(
     {
-        vol.Required(ATTR_MODE): vol.All(
+        probatio.Required(ATTR_MODE): probatio.All(
             cv.string,
-            vol.Lower,
-            vol.In([mode.name.lower() for mode in SETTABLE_MODES]),
+            probatio.Lower,
+            probatio.In([mode.name.lower() for mode in SETTABLE_MODES]),
         ),
-        vol.Optional(ATTR_MINUTES): vol.All(
-            vol.Coerce(int), vol.Range(min=MODE_TIMER_MIN, max=MODE_TIMER_MAX)
+        probatio.Optional(ATTR_MINUTES): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=MODE_TIMER_MIN, max=MODE_TIMER_MAX)
         ),
     }
 )
@@ -143,6 +147,7 @@ async def set_system_time(coordinator: KomfoventCoordinator) -> None:
     await coordinator.client.write(registers.REG_EPOCH_TIME, local_time)
 
 
+@callback
 def _get_coordinator(call: ServiceCall) -> KomfoventCoordinator:
     """
     Return the coordinator of the Komfovent device targeted by a service call.
@@ -150,7 +155,8 @@ def _get_coordinator(call: ServiceCall) -> KomfoventCoordinator:
     Raises ServiceValidationError if the device is unknown, is not a Komfovent
     device, or its config entry is not loaded.
     """
-    _, entry = service.async_get_device_and_config_entry(
+    entry: KomfoventConfigEntry
+    _device, entry = service.async_get_device_and_config_entry(
         call.hass, DOMAIN, call.data[ATTR_DEVICE_ID]
     )
     return entry.runtime_data.coordinator
