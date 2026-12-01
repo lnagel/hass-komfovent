@@ -108,5 +108,19 @@
         "default": "mdi:heat-wave"
       }
     }
+  },
+  "services": {
+    "clear_active_alarms": {
+      "service": "mdi:alarm-light-off-outline"
+    },
+    "clean_filters_calibration": {
+      "service": "mdi:air-filter"
+    },
+    "set_operation_mode": {
+      "service": "mdi:fan"
+    },
+    "set_system_time": {
+      "service": "mdi:clock-edit-outline"
+    }
   }
 }
