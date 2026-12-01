@@ -1,44 +1,32 @@
 clear_active_alarms:
-  name: Clear Active Alarms
-  description: Reset active alarms and restore previous operating mode
   fields:
     device_id:
-      name: Device
-      description: The Komfovent device to clear active alarms on
       required: true
       selector:
         device:
           integration: komfovent
 
 clean_filters_calibration:
-  name: Clean Filters Calibration
-  description: Calibrate clean filters on the Komfovent unit
   fields:
     device_id:
-      name: Device
-      description: The Komfovent device to calibrate
       required: true
       selector:
         device:
           integration: komfovent
 
 set_operation_mode:
-  name: Set Operation Mode
-  description: Set the operation mode of the Komfovent unit
   fields:
     device_id:
-      name: Device
-      description: The Komfovent device
       required: true
       selector:
         device:
           integration: komfovent
     mode:
-      name: Mode
-      description: The operation mode to set
       required: true
+      example: kitchen
       selector:
         select:
+          translation_key: operation_mode
           options:
             - "off"
             - "air_quality"
@@ -50,22 +38,19 @@ set_operation_mode:
             - "fireplace"
             - "override"
     minutes:
-      name: Minutes
-      description: Duration in minutes for kitchen, fireplace and override modes (1-300)
       required: false
+      example: 60
       selector:
         number:
           min: 1
           max: 300
+          step: 1
           mode: box
+          unit_of_measurement: min
 
 set_system_time:
-  name: Set System Time
-  description: Set the system time on the Komfovent unit to match the local time
   fields:
     device_id:
-      name: Device
-      description: The Komfovent device
       required: true
       selector:
         device:

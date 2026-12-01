@@ -13,6 +13,7 @@ from custom_components.komfovent import (
     PLATFORMS,
     KomfoventDomainData,
     _async_update_listener,
+    async_setup,
     async_setup_entry,
     async_unload_entry,
 )
@@ -81,10 +82,6 @@ def mock_setup(hass: HomeAssistant):
             "custom_components.komfovent.KomfoventCoordinator",
             return_value=mock_coordinator,
         ),
-        patch(
-            "custom_components.komfovent.async_register_services",
-            new_callable=AsyncMock,
-        ),
         patch.object(
             hass.config_entries,
             "async_forward_entry_setups",
@@ -92,6 +89,13 @@ def mock_setup(hass: HomeAssistant):
         ) as mock_forward,
     ):
         yield mock_coordinator, mock_forward
+
+
+async def test_async_setup_registers_services(hass: HomeAssistant):
+    """Services are registered once from async_setup, not per config entry."""
+    with patch("custom_components.komfovent.async_setup_services") as mock_services:
+        assert await async_setup(hass, {}) is True
+    mock_services.assert_called_once_with(hass)
 
 
 def firmware_domain_data(*entry_ids: str) -> tuple[KomfoventDomainData, MagicMock]:
@@ -121,16 +125,12 @@ async def test_setup_entry(hass: HomeAssistant, mock_config_entry, mock_modbus_c
     mock_client.connect = AsyncMock()  # Should not raise exception
     mock_client.read = AsyncMock(return_value={1: 42})
 
-    # Patch the client class where it's used and services registration
+    # Patch the client class where it's used
     with (
         patch(
             "custom_components.komfovent.coordinator.KomfoventModbusClient",
             return_value=mock_client,
         ),
-        patch(
-            "custom_components.komfovent.services.async_register_services",
-            new_callable=AsyncMock,
-        ) as mock_register_services,
     ):
         # Create coordinator directly and simulate the setup process
         from custom_components.komfovent.coordinator import KomfoventCoordinator
@@ -143,7 +143,6 @@ async def test_setup_entry(hass: HomeAssistant, mock_config_entry, mock_modbus_c
 
         # Simulate what async_setup_entry does
         mock_config_entry.runtime_data = KomfoventRuntimeData(coordinator=coordinator)
-        await mock_register_services(hass)
         await hass.config_entries.async_forward_entry_setups(mock_config_entry, [])
 
         # Verify runtime data was stored on the entry
@@ -176,10 +175,6 @@ class TestAsyncSetupEntry:
                 "custom_components.komfovent.KomfoventCoordinator",
                 return_value=mock_coordinator,
             ) as mock_coordinator_class,
-            patch(
-                "custom_components.komfovent.async_register_services",
-                new_callable=AsyncMock,
-            ),
             patch.object(
                 hass.config_entries,
                 "async_forward_entry_setups",
@@ -209,10 +204,6 @@ class TestAsyncSetupEntry:
                 "custom_components.komfovent.KomfoventCoordinator",
                 return_value=mock_coordinator,
             ) as mock_coordinator_class,
-            patch(
-                "custom_components.komfovent.async_register_services",
-                new_callable=AsyncMock,
-            ),
             patch.object(
                 hass.config_entries,
                 "async_forward_entry_setups",

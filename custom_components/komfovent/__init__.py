@@ -8,6 +8,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from homeassistant.const import Platform
+from homeassistant.helpers import config_validation as cv
 
 from .const import (
     DEFAULT_EMA_TIME_CONSTANT,
@@ -21,15 +22,18 @@ from .const import (
 from .coordinator import KomfoventCoordinator, KomfoventRuntimeData
 from .firmware.checker import FirmwareChecker
 from .firmware.store import FirmwareStore
-from .services import async_register_services
+from .services import async_setup_services
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.typing import ConfigType
 
     from .coordinator import KomfoventConfigEntry
 
 
 _LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -75,6 +79,12 @@ async def _async_get_domain_data(hass: HomeAssistant) -> KomfoventDomainData:
     return domain["domain_data"]
 
 
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
+    """Set up the Komfovent integration."""
+    async_setup_services(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: KomfoventConfigEntry) -> None:
     """Set up Komfovent from a config entry."""
     update_interval = entry.options.get(OPT_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
@@ -100,8 +110,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: KomfoventConfigEntry) ->
         coordinator=coordinator,
         firmware_store=domain_data.firmware_store if domain_data else None,
     )
-
-    await async_register_services(hass)
 
     await hass.config_entries.async_forward_entry_setups(
         entry, _get_platforms(firmware_enabled=firmware_enabled)

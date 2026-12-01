@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -34,8 +33,6 @@ if TYPE_CHECKING:
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
     from .coordinator import KomfoventConfigEntry, KomfoventCoordinator
-
-_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
@@ -264,11 +261,8 @@ class KomfoventSelect(KomfoventCoordinatorEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Change the selected option."""
-        try:
-            mode = self.enum_class[option.upper()]
-        except ValueError:
-            _LOGGER.warning("Invalid operation mode: %s", option)
-            return
+        # Home Assistant only passes an option from self.options
+        mode = self.enum_class[option.upper()]
 
         await self.coordinator.client.write(self.register_id, mode.value)
 

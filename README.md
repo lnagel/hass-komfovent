@@ -75,7 +75,7 @@ Calibrates the clean filters on the Komfovent unit after filter replacement:
 ```yaml
 # Example service call
 action: komfovent.clean_filters_calibration
-target:
+data:
   device_id: YOUR_DEVICE_ID
 ```
 
@@ -85,9 +85,8 @@ Sets the operation mode of the Komfovent unit:
 ```yaml
 # Example service call
 action: komfovent.set_operation_mode
-target:
-  device_id: YOUR_DEVICE_ID
 data:
+  device_id: YOUR_DEVICE_ID
   mode: kitchen
   minutes: 60
 ```
@@ -105,6 +104,8 @@ Available modes:
 
 The `minutes` parameter (1-300) is only used for `kitchen`, `fireplace`, and `override` modes.
 
+An unknown mode, a `minutes` value outside 1-300, or a device that is not a loaded Komfovent unit makes the action fail with an error instead of being ignored.
+
 ```yaml
 # Example action in a button card
 show_name: true
@@ -117,9 +118,8 @@ show_state: false
 tap_action:
   action: perform-action
   perform_action: komfovent.set_operation_mode
-  target:
-    device_id: YOUR_DEVICE_ID
   data:
+    device_id: YOUR_DEVICE_ID
     mode: kitchen
     minutes: 5
 ```
@@ -130,7 +130,7 @@ Clears active fault and warning alarms on the Komfovent unit:
 ```yaml
 # Example service call
 action: komfovent.clear_active_alarms
-target:
+data:
   device_id: YOUR_DEVICE_ID
 ```
 
@@ -140,7 +140,7 @@ Sets the system time on the Komfovent unit to match the local time:
 ```yaml
 # Example service call
 action: komfovent.set_system_time
-target:
+data:
   device_id: YOUR_DEVICE_ID
 ```
 

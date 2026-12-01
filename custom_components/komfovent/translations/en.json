@@ -64,6 +64,86 @@
           "off": "Off"
         }
       }
+    },
+    "sensor": {
+      "active_alarms": {
+        "name": "Active Alarms"
+      }
+    },
+    "button": {
+      "clear_active_alarms": {
+        "name": "Clear Active Alarms"
+      }
+    }
+  },
+  "services": {
+    "clear_active_alarms": {
+      "name": "Clear active alarms",
+      "description": "Resets active alarms and restores the previous operation mode.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The Komfovent unit to perform the action on."
+        }
+      }
+    },
+    "clean_filters_calibration": {
+      "name": "Clean filters calibration",
+      "description": "Calibrates the clean filters state after the filters have been replaced.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The Komfovent unit to perform the action on."
+        }
+      }
+    },
+    "set_operation_mode": {
+      "name": "Set operation mode",
+      "description": "Sets the operation mode of the Komfovent unit.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The Komfovent unit to perform the action on."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "The operation mode to set."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Duration of the kitchen, fireplace and override modes. Defaults to the timer currently configured on the unit."
+        }
+      }
+    },
+    "set_system_time": {
+      "name": "Set system time",
+      "description": "Sets the clock of the Komfovent unit to the current local time.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The Komfovent unit to perform the action on."
+        }
+      }
+    }
+  },
+  "selector": {
+    "operation_mode": {
+      "options": {
+        "off": "Off",
+        "air_quality": "Air Quality",
+        "away": "Away",
+        "normal": "Normal",
+        "intensive": "Intensive",
+        "boost": "Boost",
+        "kitchen": "Kitchen",
+        "fireplace": "Fireplace",
+        "override": "Override"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_operation_mode": {
+      "message": "Operation mode \"{mode}\" cannot be set. Valid modes are: {modes}."
     }
   }
 }
