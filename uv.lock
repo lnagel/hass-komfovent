@@ -1141,7 +1141,7 @@ dev = [
     { name = "bump-my-version" },
     { name = "diff-cover" },
     { name = "pytest-cov" },
-    { name = "pytest-homeassistant" },
+    { name = "pytest-homeassistant", specifier = ">=2026.11.0" },
     { name = "ruff" },
     { name = "ty" },
 ]
