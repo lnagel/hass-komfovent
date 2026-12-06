@@ -14,7 +14,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "pytest-homeassistant",
+    "pytest-homeassistant>=2026.11.0",  # = hacs.json minimum HA; raised by hand only
     "pytest-cov",
     "bump-my-version",
     "diff-cover",
