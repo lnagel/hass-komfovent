@@ -15,7 +15,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    # Only update uv.lock: version bounds in pyproject.toml are set by hand.
     versioning-strategy: lockfile-only
     ignore:
       - dependency-name: "pymodbus"
