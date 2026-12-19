@@ -9,7 +9,7 @@ from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.komfovent import registers
-from custom_components.komfovent.const import DOMAIN, Controller
+from custom_components.komfovent.const import DOMAIN, ConnectedPanels, Controller
 from custom_components.komfovent.coordinator import KomfoventRuntimeData
 from custom_components.komfovent.firmware import FirmwareInfo
 from custom_components.komfovent.firmware.uploader import (
@@ -195,7 +195,108 @@ def test_is_firmware_supported(entity, mock_coordinator, controller, version, ex
     """Test the minimum firmware version only applies to C6 controllers."""
     mock_coordinator.controller = controller
     mock_coordinator.data = {
-        registers.REG_FIRMWARE: pack_version(controller.value, *version)
+        registers.REG_FIRMWARE: pack_version(controller.value, *version),
+        registers.REG_CONNECTED_PANELS: ConnectedPanels.NONE,
+    }
+
+    assert entity._is_firmware_supported is expected
+
+
+@pytest.mark.parametrize(
+    ("panel_data", "expected"),
+    [
+        ({registers.REG_CONNECTED_PANELS: ConnectedPanels.NONE}, True),
+        (
+            {
+                registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1,
+                registers.REG_PANEL1_FW: pack_version(0, 1, 1, 3, 10),
+            },
+            True,
+        ),
+        (
+            {
+                registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1,
+                registers.REG_PANEL1_FW: pack_version(0, 1, 1, 2, 9),
+            },
+            False,
+        ),
+        (
+            {
+                registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1,
+                registers.REG_PANEL1_FW: pack_version(0, 1, 1, 1, 2),
+            },
+            False,
+        ),
+        (
+            {
+                registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL2,
+                registers.REG_PANEL2_FW: pack_version(0, 1, 1, 5, 46),
+            },
+            True,
+        ),
+        (
+            {
+                registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL2,
+                registers.REG_PANEL2_FW: pack_version(0, 1, 1, 2, 9),
+            },
+            False,
+        ),
+        (
+            {
+                registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1,
+                registers.REG_PANEL1_FW: pack_version(0, 1, 1, 5, 46),
+                registers.REG_PANEL2_FW: pack_version(0, 1, 1, 2, 9),
+            },
+            True,
+        ),
+        (
+            {
+                registers.REG_CONNECTED_PANELS: ConnectedPanels.BOTH,
+                registers.REG_PANEL1_FW: pack_version(0, 1, 1, 5, 46),
+                registers.REG_PANEL2_FW: pack_version(0, 1, 1, 5, 46),
+            },
+            True,
+        ),
+        (
+            {
+                registers.REG_CONNECTED_PANELS: ConnectedPanels.BOTH,
+                registers.REG_PANEL1_FW: pack_version(0, 1, 1, 5, 46),
+                registers.REG_PANEL2_FW: pack_version(0, 1, 1, 2, 9),
+            },
+            False,
+        ),
+        ({registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1}, False),
+        (
+            {
+                registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1,
+                registers.REG_PANEL1_FW: 0,
+            },
+            False,
+        ),
+        ({registers.REG_CONNECTED_PANELS: 4}, False),
+        ({}, False),
+    ],
+    ids=[
+        "no-panel",
+        "panel1-10",
+        "panel1-9",
+        "panel1-gen1",
+        "panel2-46",
+        "panel2-9",
+        "unconnected-panel2-ignored",
+        "both-new",
+        "both-panel2-old",
+        "panel1-missing",
+        "panel1-zero",
+        "connected-panels-unknown",
+        "connected-panels-missing",
+    ],
+)
+def test_is_firmware_supported_panels(entity, mock_coordinator, panel_data, expected):
+    """Test every connected C6 control panel needs X.X.X.10 or newer."""
+    mock_coordinator.data = {
+        registers.REG_FIRMWARE: pack_version(0, 1, 5, 46, 72),
+        **panel_data,
     }
 
     assert entity._is_firmware_supported is expected
@@ -204,6 +305,18 @@ def test_is_firmware_supported(entity, mock_coordinator, controller, version, ex
 def test_latest_version_unsupported_firmware(entity, mock_coordinator):
     """Test no update is offered below the minimum firmware version."""
     mock_coordinator.data = {registers.REG_FIRMWARE: pack_version(0, 1, 1, 17, 20)}
+    entity._update_attrs()
+
+    assert entity.latest_version is None
+
+
+def test_latest_version_old_panel(entity, mock_coordinator):
+    """Test no update is offered with a control panel older than X.X.X.10."""
+    mock_coordinator.data = {
+        registers.REG_FIRMWARE: pack_version(0, 1, 4, 28, 38),
+        registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1,
+        registers.REG_PANEL1_FW: pack_version(0, 1, 1, 1, 2),
+    }
     entity._update_attrs()
 
     assert entity.latest_version is None
@@ -325,9 +438,26 @@ async def test_install_already_in_progress(entity, mock_uploader):
     mock_uploader.assert_not_called()
 
 
-async def test_install_unsupported_firmware(entity, mock_coordinator, mock_uploader):
-    """Test install is rejected for too old firmware."""
-    mock_coordinator.data = {registers.REG_FIRMWARE: pack_version(0, 1, 3, 14, 1)}
+@pytest.mark.parametrize(
+    "data",
+    [
+        {
+            registers.REG_FIRMWARE: pack_version(0, 1, 3, 14, 1),
+            registers.REG_CONNECTED_PANELS: ConnectedPanels.NONE,
+        },
+        {
+            registers.REG_FIRMWARE: pack_version(0, 1, 4, 28, 38),
+            registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1,
+            registers.REG_PANEL1_FW: pack_version(0, 1, 1, 1, 2),
+        },
+    ],
+    ids=["old-controller", "old-panel"],
+)
+async def test_install_unsupported_firmware(
+    entity, mock_coordinator, mock_uploader, data
+):
+    """Test install is rejected for too old controller or panel firmware."""
+    mock_coordinator.data = data
 
     with pytest.raises(HomeAssistantError, match="not supported"):
         await entity.async_install(None, backup=False)
