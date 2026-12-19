@@ -25,6 +25,8 @@ FIRMWARE_MIN_SIZE: Final = 100 * 1024  # 100 KB
 FIRMWARE_MAX_SIZE: Final = 10 * 1024 * 1024  # 10 MB
 # .mbin needs X.X.X.15+, 1st-gen C6 hardware does not support X.X.X.21+
 FIRMWARE_MIN_SUPPORTED_VERSION_C6: Final = 21
+# Older control panels are not updated together with the controller
+FIRMWARE_MIN_PANEL_VERSION_C6: Final = 10
 
 # Config
 DEFAULT_NAME = "Komfovent"

@@ -15,7 +15,11 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.exceptions import HomeAssistantError
 
 from . import registers
-from .const import FIRMWARE_MIN_SUPPORTED_VERSION_C6
+from .const import (
+    FIRMWARE_MIN_PANEL_VERSION_C6,
+    FIRMWARE_MIN_SUPPORTED_VERSION_C6,
+    ConnectedPanels,
+)
 from .entity import KomfoventCoordinatorEntity
 from .firmware import get_controller_type_for_firmware
 from .firmware.uploader import (
@@ -23,7 +27,7 @@ from .firmware.uploader import (
     FirmwareUploader,
     FirmwareUploadError,
 )
-from .helpers import build_device_info, get_controller_version
+from .helpers import build_device_info, get_controller_version, get_panel_version
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -123,14 +127,32 @@ class KomfoventUpdateEntity(KomfoventCoordinatorEntity, UpdateEntity):
         Check if firmware update is supported for this device.
 
         C6/C6M controllers need X.X.X.21 or newer: .mbin uploads need
-        X.X.X.15+, and 1st generation C6 hardware stops at X.X.X.20. C8
-        controllers supported .mbin uploads from launch.
+        X.X.X.15+, and 1st generation C6 hardware stops at X.X.X.20. Every
+        connected control panel needs X.X.X.10 or newer, so that it is updated
+        together with the controller. C8 controllers supported .mbin uploads
+        from launch.
         """
         if get_controller_type_for_firmware(self.coordinator.controller) != "C6":
             return True
 
         version = self._get_installed_firmware()
-        return version is not None and version[4] >= FIRMWARE_MIN_SUPPORTED_VERSION_C6
+        if version is None or version[4] < FIRMWARE_MIN_SUPPORTED_VERSION_C6:
+            return False
+
+        data = self.coordinator.data
+        connected = data.get(registers.REG_CONNECTED_PANELS)
+        if connected not in ConnectedPanels:
+            return False
+
+        return all(
+            data.get(register)
+            and get_panel_version(data[register])[4] >= FIRMWARE_MIN_PANEL_VERSION_C6
+            for panel, register in (
+                (ConnectedPanels.PANEL1, registers.REG_PANEL1_FW),
+                (ConnectedPanels.PANEL2, registers.REG_PANEL2_FW),
+            )
+            if connected in (panel, ConnectedPanels.BOTH)
+        )
 
     @property
     def entity_picture(self) -> str | None:
@@ -161,8 +183,9 @@ class KomfoventUpdateEntity(KomfoventCoordinatorEntity, UpdateEntity):
 
         if not self._is_firmware_supported:
             msg = (
-                f"Firmware update not supported. Device firmware must be "
-                f"X.X.X.{FIRMWARE_MIN_SUPPORTED_VERSION_C6} or newer."
+                f"Firmware update not supported. Controller firmware must be "
+                f"X.X.X.{FIRMWARE_MIN_SUPPORTED_VERSION_C6} or newer and control "
+                f"panel firmware X.X.X.{FIRMWARE_MIN_PANEL_VERSION_C6} or newer."
             )
             raise HomeAssistantError(msg)
 

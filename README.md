@@ -208,8 +208,10 @@ installed automatically: pressing **Install** uploads the firmware through the
 device's web interface, pauses polling while the device restarts, and then
 checks that the device reports the new version.
 
-- C6/C6M controllers need firmware X.X.X.21 or newer for this. C8 controllers
-  are supported on any version.
+- C6/C6M controllers need firmware X.X.X.21 or newer for this, and every
+  connected control panel needs firmware X.X.X.10 or newer: older panels are
+  not updated together with the controller. C8 controllers are supported on
+  any version.
 - The device resets its web password to `user` after every firmware upgrade,
   so if the configured password is rejected, the integration retries with
   `user`.
