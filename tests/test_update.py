@@ -265,6 +265,21 @@ def test_is_firmware_supported(entity, mock_coordinator, controller, version, ex
             },
             False,
         ),
+        (
+            {
+                registers.REG_CONNECTED_PANELS: ConnectedPanels.BOTH,
+                registers.REG_PANEL1_FW: pack_version(0, 1, 1, 2, 9),
+                registers.REG_PANEL2_FW: pack_version(0, 1, 1, 5, 46),
+            },
+            False,
+        ),
+        (
+            {
+                registers.REG_CONNECTED_PANELS: ConnectedPanels.BOTH,
+                registers.REG_PANEL1_FW: pack_version(0, 1, 1, 5, 46),
+            },
+            False,
+        ),
         ({registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1}, False),
         (
             {
@@ -286,6 +301,8 @@ def test_is_firmware_supported(entity, mock_coordinator, controller, version, ex
         "unconnected-panel2-ignored",
         "both-new",
         "both-panel2-old",
+        "both-panel1-old",
+        "both-panel2-missing",
         "panel1-missing",
         "panel1-zero",
         "connected-panels-unknown",
@@ -300,6 +317,18 @@ def test_is_firmware_supported_panels(entity, mock_coordinator, panel_data, expe
     }
 
     assert entity._is_firmware_supported is expected
+
+
+def test_is_firmware_supported_c8_old_panel(entity, mock_coordinator):
+    """Test the control panel minimum does not apply to C8 controllers."""
+    mock_coordinator.controller = Controller.C8
+    mock_coordinator.data = {
+        registers.REG_FIRMWARE: pack_version(Controller.C8.value, 1, 1, 14, 27),
+        registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1,
+        registers.REG_PANEL1_FW: pack_version(0, 1, 1, 1, 2),
+    }
+
+    assert entity._is_firmware_supported is True
 
 
 def test_latest_version_unsupported_firmware(entity, mock_coordinator):
