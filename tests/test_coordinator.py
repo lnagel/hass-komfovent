@@ -14,6 +14,11 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.komfovent.const import BITMASK_FAN, DOMAIN
 from custom_components.komfovent.coordinator import KomfoventCoordinator
 from custom_components.komfovent.registers import (
+    REG_EXTRACT_AQ_1,
+    REG_EXTRACT_AQ_2,
+    REG_INDOOR_ABS_HUMIDITY,
+    REG_OUTDOOR_ABS_HUMIDITY,
+    REG_PANEL1_RH,
     REG_PANEL1_TEMP,
     REG_SPI,
     REG_STATUS,
@@ -218,10 +223,32 @@ class TestEmaFiltering:
             # Value should remain unchanged
             assert data[REG_SUPPLY_TEMP] == 250
 
+    @pytest.mark.parametrize(
+        ("register", "previous", "current", "expected"),
+        [
+            (REG_SUPPLY_TEMP, 200, 250, 204.5),
+            (REG_SUPPLY_TEMP, -100, 156, -76.7),
+            (REG_SUPPLY_TEMP, -32768, 250, 250),
+            (REG_SUPPLY_TEMP, 200, -32768, -32768),
+            (REG_PANEL1_RH, -100, 45, 45),
+            (REG_PANEL1_RH, 156, 45, 45),
+            (REG_EXTRACT_AQ_1, 32768, 600, 600),
+            (REG_EXTRACT_AQ_2, 32768, 45, 45),
+            (REG_EXTRACT_AQ_2, 45, 32768, 32768),
+            (REG_INDOOR_ABS_HUMIDITY, 65534, 800, 800),
+            (REG_OUTDOOR_ABS_HUMIDITY, 65535, 300, 300),
+        ],
+    )
     def test_ema_applied_when_enabled(
-        self, hass: HomeAssistant, mock_config_entry
+        self,
+        hass: HomeAssistant,
+        mock_config_entry,
+        register,
+        previous,
+        current,
+        expected,
     ) -> None:
-        """Test EMA filtering is applied when conditions are met."""
+        """Test EMA filtering is applied between valid measurements only."""
         with patch(
             "custom_components.komfovent.coordinator.KomfoventModbusClient",
             return_value=AsyncMock(),
@@ -229,16 +256,16 @@ class TestEmaFiltering:
             coordinator = KomfoventCoordinator(
                 hass, config_entry=mock_config_entry, ema_time_constant=300
             )
-            coordinator.data = {REG_SUPPLY_TEMP: 200}
+            coordinator.data = {register: previous}
             coordinator.last_update_success_time = utcnow() - timedelta(seconds=30)
 
-            data = {REG_SUPPLY_TEMP: 250}
+            data = {register: current}
             coordinator._apply_ema_on_update_data(data)
 
             # Value should be filtered (between previous and current)
             # With tau=300, dt=30: alpha = 30/(300+30) = 0.0909
             # filtered = 0.0909 * 250 + 0.9091 * 200 = 204.5
-            assert data[REG_SUPPLY_TEMP] == pytest.approx(204.5, rel=0.01)
+            assert data[register] == pytest.approx(expected, rel=0.01)
 
     def test_ema_skips_registers_not_in_data(
         self, hass: HomeAssistant, mock_config_entry

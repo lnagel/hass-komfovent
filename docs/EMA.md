@@ -48,10 +48,16 @@ Reset registers: Heat Exchanger signal, Recovery and Efficiency, Indoor and
 Outdoor Absolute Humidity, Extract AQ 1 and 2, SPI and Energy Saving.
 Temperatures, pressures and panel sensors are filtered continuously.
 
+## Invalid Readings
+
+Missing sensors report out-of-range values such as 32768. Filtering is skipped
+when the current or previous raw value is outside the register's valid range, so
+the filter restarts from the first valid reading.
+
 ## Implementation
 
 - `core/ema.py` - The `apply_ema()` function
 - `coordinator.py` - `_apply_ema_on_update_data()` applies filtering before returning data
-- `registers.py` - `REGISTERS_APPLY_EMA` defines which registers to filter and `REGISTERS_EMA_RESET_ON_FLOW_CHANGE` which of them reset
+- `registers.py` - `REGISTERS_APPLY_EMA` defines which registers to filter with their valid raw range and `REGISTERS_EMA_RESET_ON_FLOW_CHANGE` which of them reset
 - `helpers.py` - `flow_present()` determines flow presence from the status register
 - `config_flow.py` - Options flow for `ema_time_constant` setting
