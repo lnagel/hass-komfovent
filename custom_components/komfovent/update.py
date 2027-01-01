@@ -16,8 +16,8 @@ from homeassistant.exceptions import HomeAssistantError
 
 from . import registers
 from .const import (
+    FIRMWARE_MIN_CONTROLLER_VERSION_C6,
     FIRMWARE_MIN_PANEL_VERSION_C6,
-    FIRMWARE_MIN_SUPPORTED_VERSION_C6,
     ConnectedPanels,
 )
 from .entity import KomfoventCoordinatorEntity
@@ -135,7 +135,7 @@ class KomfoventUpdateEntity(KomfoventCoordinatorEntity, UpdateEntity):
             return True
 
         version = self._get_installed_firmware()
-        if version is None or version[4] < FIRMWARE_MIN_SUPPORTED_VERSION_C6:
+        if version is None or version[4] < FIRMWARE_MIN_CONTROLLER_VERSION_C6:
             return False
 
         data = self.coordinator.data
@@ -183,7 +183,7 @@ class KomfoventUpdateEntity(KomfoventCoordinatorEntity, UpdateEntity):
         if not self._is_firmware_supported:
             msg = (
                 f"Firmware update not supported. Controller firmware must be "
-                f"X.X.X.{FIRMWARE_MIN_SUPPORTED_VERSION_C6} or newer and control "
+                f"X.X.X.{FIRMWARE_MIN_CONTROLLER_VERSION_C6} or newer and control "
                 f"panel firmware X.X.X.{FIRMWARE_MIN_PANEL_VERSION_C6} or newer."
             )
             raise HomeAssistantError(msg)

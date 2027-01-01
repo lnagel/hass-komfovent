@@ -24,7 +24,7 @@ FIRMWARE_DIR: Final = "komfovent"
 FIRMWARE_MIN_SIZE: Final = 100 * 1024  # 100 KB
 FIRMWARE_MAX_SIZE: Final = 10 * 1024 * 1024  # 10 MB
 # .mbin uploads need X.X.X.15+ (C6 update guide, step 12)
-FIRMWARE_MIN_SUPPORTED_VERSION_C6: Final = 15
+FIRMWARE_MIN_CONTROLLER_VERSION_C6: Final = 15
 # Panel updates need X.X.X.10+ (C6 update guide, step 8)
 FIRMWARE_MIN_PANEL_VERSION_C6: Final = 10
 
