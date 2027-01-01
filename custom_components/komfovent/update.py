@@ -126,8 +126,7 @@ class KomfoventUpdateEntity(KomfoventCoordinatorEntity, UpdateEntity):
         """
         Check if firmware update is supported for this device.
 
-        C6/C6M controllers need X.X.X.21 or newer: .mbin uploads need
-        X.X.X.15+, and 1st generation C6 hardware stops at X.X.X.20. Every
+        C6/C6M controllers need X.X.X.15 or newer for .mbin uploads. Every
         connected control panel needs X.X.X.10 or newer, so that it is updated
         together with the controller. C8 controllers supported .mbin uploads
         from launch.

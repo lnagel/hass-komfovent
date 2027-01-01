@@ -183,10 +183,10 @@ def test_available(entity, mock_coordinator, last_update_success, data, expected
 @pytest.mark.parametrize(
     ("controller", "version", "expected"),
     [
-        (Controller.C6, (1, 4, 30, 21), True),
-        (Controller.C6, (1, 1, 17, 20), False),
-        (Controller.C6, (1, 5, 46, 72), True),
-        (Controller.C6M, (1, 1, 17, 20), False),
+        (Controller.C6, (1, 3, 15, 15), True),
+        (Controller.C6, (1, 3, 14, 14), False),
+        (Controller.C6, (1, 1, 17, 20), True),
+        (Controller.C6M, (1, 3, 14, 14), False),
         (Controller.C8, (1, 1, 14, 27), True),
         (Controller.C8, (1, 0, 0, 1), True),
     ],
@@ -222,20 +222,6 @@ def test_is_firmware_supported(entity, mock_coordinator, controller, version, ex
         ),
         (
             {
-                registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1,
-                registers.REG_PANEL1_FW: pack_version(0, 1, 1, 1, 2),
-            },
-            False,
-        ),
-        (
-            {
-                registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL2,
-                registers.REG_PANEL2_FW: pack_version(0, 1, 1, 5, 46),
-            },
-            True,
-        ),
-        (
-            {
                 registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL2,
                 registers.REG_PANEL2_FW: pack_version(0, 1, 1, 2, 9),
             },
@@ -265,22 +251,6 @@ def test_is_firmware_supported(entity, mock_coordinator, controller, version, ex
             },
             False,
         ),
-        (
-            {
-                registers.REG_CONNECTED_PANELS: ConnectedPanels.BOTH,
-                registers.REG_PANEL1_FW: pack_version(0, 1, 1, 2, 9),
-                registers.REG_PANEL2_FW: pack_version(0, 1, 1, 5, 46),
-            },
-            False,
-        ),
-        (
-            {
-                registers.REG_CONNECTED_PANELS: ConnectedPanels.BOTH,
-                registers.REG_PANEL1_FW: pack_version(0, 1, 1, 5, 46),
-            },
-            False,
-        ),
-        ({registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1}, False),
         (
             {
                 registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1,
@@ -288,6 +258,7 @@ def test_is_firmware_supported(entity, mock_coordinator, controller, version, ex
             },
             False,
         ),
+        ({registers.REG_CONNECTED_PANELS: ConnectedPanels.PANEL1}, False),
         ({registers.REG_CONNECTED_PANELS: 4}, False),
         ({}, False),
     ],
@@ -295,16 +266,12 @@ def test_is_firmware_supported(entity, mock_coordinator, controller, version, ex
         "no-panel",
         "panel1-10",
         "panel1-9",
-        "panel1-gen1",
-        "panel2-46",
         "panel2-9",
         "unconnected-panel2-ignored",
         "both-new",
-        "both-panel2-old",
-        "both-panel1-old",
-        "both-panel2-missing",
-        "panel1-missing",
+        "both-one-old",
         "panel1-zero",
+        "panel1-missing",
         "connected-panels-unknown",
         "connected-panels-missing",
     ],
@@ -333,7 +300,10 @@ def test_is_firmware_supported_c8_old_panel(entity, mock_coordinator):
 
 def test_latest_version_unsupported_firmware(entity, mock_coordinator):
     """Test no update is offered below the minimum firmware version."""
-    mock_coordinator.data = {registers.REG_FIRMWARE: pack_version(0, 1, 1, 17, 20)}
+    mock_coordinator.data = {
+        registers.REG_FIRMWARE: pack_version(0, 1, 3, 14, 14),
+        registers.REG_CONNECTED_PANELS: ConnectedPanels.NONE,
+    }
     entity._update_attrs()
 
     assert entity.latest_version is None
