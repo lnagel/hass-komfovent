@@ -238,13 +238,15 @@ class KomfoventCoordinator(TimestampDataUpdateCoordinator[dict[int, Any]]):
         previous_flow = flow_present(self.data)
         flow_changed = None not in (flow, previous_flow) and flow != previous_flow
 
-        for reg in registers.REGISTERS_APPLY_EMA:
+        for reg, (low, high) in registers.REGISTERS_APPLY_EMA.items():
             if flow_changed and reg in registers.REGISTERS_EMA_RESET_ON_FLOW_CHANGE:
                 continue
-            if reg in data:
+            if reg not in data or reg not in self.data:
+                continue
+            if low <= data[reg] <= high and low <= self.data[reg] <= high:
                 data[reg] = apply_ema(
                     current=data[reg],
-                    previous=self.data.get(reg),
+                    previous=self.data[reg],
                     tau=self.ema_time_constant,
                     dt=dt,
                 )
