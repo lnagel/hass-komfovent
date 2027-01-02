@@ -75,7 +75,7 @@ def test_entity_properties(mock_coordinator):
     assert n.unique_id == "test_entry_id_test_number"
     device_info = n.device_info
     assert device_info is not None
-    assert device_info["identifiers"] == {(DOMAIN, "test_entry_id")}
+    assert device_info.identifiers == {(DOMAIN, "test_entry_id")}
 
 
 @pytest.mark.parametrize(("data", "expected"), NATIVE_VALUE_CASES)

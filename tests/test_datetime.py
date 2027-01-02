@@ -39,7 +39,7 @@ def test_entity_properties(mock_coordinator):
     assert dt.unique_id == "test_entry_id_test_datetime"
     device_info = dt.device_info
     assert device_info is not None
-    assert device_info["identifiers"] == {(DOMAIN, "test_entry_id")}
+    assert device_info.identifiers == {(DOMAIN, "test_entry_id")}
 
 
 # ==================== Native Value Tests ====================

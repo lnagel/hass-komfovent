@@ -148,7 +148,7 @@ class TestKomfoventSensor:
         sensor = KomfoventSensor(mock_coordinator, registers.REG_POWER, DESC)
         device_info = sensor.device_info
         assert device_info is not None
-        assert device_info["identifiers"] == {(DOMAIN, "test_entry_id")}
+        assert device_info.identifiers == {(DOMAIN, "test_entry_id")}
 
     @pytest.mark.parametrize(
         ("data", "expected"),
