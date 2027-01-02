@@ -64,14 +64,14 @@ def test_get_panel_version():
 
 
 def test_build_device_info(mock_coordinator):
-    """Test build_device_info returns correct device info dictionary."""
+    """Test build_device_info returns correct device info."""
     device_info = build_device_info(mock_coordinator)
 
-    assert device_info["identifiers"] == {(DOMAIN, "test_entry_id")}
-    assert device_info["name"] == "Komfovent"
-    assert device_info["manufacturer"] == "Komfovent"
-    assert device_info["model"] == "C6"
-    assert device_info["configuration_url"] == "http://192.168.1.100"
+    assert device_info.identifiers == {(DOMAIN, "test_entry_id")}
+    assert device_info.name == "Komfovent"
+    assert device_info.manufacturer == "Komfovent"
+    assert device_info.model == "C6"
+    assert device_info.configuration_url == "http://192.168.1.100"
 
 
 def test_build_device_info_with_different_controllers(
@@ -81,8 +81,8 @@ def test_build_device_info_with_different_controllers(
     device_info = build_device_info(mock_coordinator_by_controller)
 
     controller = mock_coordinator_by_controller.controller
-    assert device_info["model"] == controller.name
-    assert device_info["configuration_url"] == "http://192.168.1.100"
+    assert device_info.model == controller.name
+    assert device_info.configuration_url == "http://192.168.1.100"
 
 
 @pytest.mark.parametrize(
